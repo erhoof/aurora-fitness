@@ -108,6 +108,7 @@ public:
     Q_INVOKABLE void setCardOrder(const QStringList &order);
 
 signals:
+    void serviceSetupFinished(const QString &result);
     void scanningChanged();
     void adapterPoweredChanged();
     void statusChanged();

@@ -57,11 +57,27 @@ int main(int argc, char *argv[])
             || cliArgs.contains(QStringLiteral("--auth")) || cliArgs.contains(QStringLiteral("--sync"))
             || cliArgs.contains(QStringLiteral("--notify"))
             || cliArgs.contains(QStringLiteral("--daemon"))
-            || cliArgs.contains(QStringLiteral("--dump-stats"))) {
+            || cliArgs.contains(QStringLiteral("--dump-stats"))
+            || cliArgs.contains(QStringLiteral("--install-service"))) {
         QScopedPointer<QCoreApplication> app(new QCoreApplication(argc, argv));
         app->setApplicationVersion(QString::fromLatin1(APPLICATION_VERSION));
         app->setOrganizationName(QStringLiteral("ru.nighteugene"));
         app->setApplicationName(QStringLiteral("aurorafitness"));
+
+        if (cliArgs.contains(QStringLiteral("--install-service"))) {
+            // Запускать от defaultuser после sdk-deploy-rpm, до первого GUI:
+            // systemd должен видеть юнит вне временного HOME песочницы.
+            BandProxy proxy(nullptr);
+            QObject::connect(&proxy, &BandProxy::serviceSetupFinished, app.data(),
+                             [&](const QString &result) {
+                if (result != QLatin1String("done"))
+                    qWarning() << proxy.userStatus();
+                app->exit(result == QLatin1String("done") ? 0
+                          : result == QLatin1String("timeout") ? 2 : 1);
+            });
+            QTimer::singleShot(120000, app.data(), [&]() { app->exit(2); });
+            return app->exec();
+        }
 
         BluezManager manager;
         // CLI-режимы, работающие с браслетом, отбирают имя у демона —

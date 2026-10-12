@@ -41,6 +41,7 @@ if [ "$1" = "--deploy" ]; then
     echo "== deploy (пользователь defaultuser, aarch64) =="
     scp "$RPM" "$DEVICE":/home/defaultuser/Downloads/
     ssh "$DEVICE" "sdk-deploy-rpm --silent --keepUserData /home/defaultuser/Downloads/$NAME-$VERSION-$RELEASE.aarch64.rpm"
-    # Первый обычный запуск сам регистрирует службу через D-Bus systemd.
+    # Инициализация вне песочницы до первого GUI: юнит должен быть виден systemd.
+    ssh "$DEVICE" "/usr/bin/$NAME --install-service && systemctl --user is-enabled $NAME-background.service && systemctl --user is-active $NAME-background.service"
     ssh "$DEVICE" "busctl --user call ru.omp.RuntimeManager /ru/omp/RuntimeManager/Intents1 ru.omp.RuntimeManager.Intents1 InvokeIntent 'sa{sv}a{sv}' Start 1 preferredHandler s '$NAME' 0"
 fi

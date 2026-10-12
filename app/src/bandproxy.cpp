@@ -108,7 +108,7 @@ BandProxy::BandProxy(Storage *storage, QObject *parent)
     connect(&m_serviceJobTimer, &QTimer::timeout, this, [this]() {
         finishServiceJob(QStringLiteral("timeout"));
     });
-    tryStartDaemon();
+    QTimer::singleShot(0, this, &BandProxy::tryStartDaemon);
 }
 
 void BandProxy::callDaemon(const QString &method,
@@ -404,6 +404,7 @@ void BandProxy::tryStartDaemon()
     QFile executable(QCoreApplication::applicationFilePath());
     if (!source.open(QIODevice::ReadOnly) || !executable.open(QIODevice::ReadOnly)) {
         setLocalStatus(tr("Не удалось прочитать файлы фоновой службы"));
+        emit serviceSetupFinished(QStringLiteral("error"));
         return;
     }
     const QByteArray unit = source.readAll();
@@ -411,6 +412,7 @@ void BandProxy::tryStartDaemon()
     hash.addData(unit);
     if (!hash.addData(&executable)) {
         setLocalStatus(tr("Не удалось проверить версию фоновой службы"));
+        emit serviceSetupFinished(QStringLiteral("error"));
         return;
     }
     const QString revision = QString::fromLatin1(hash.result().toHex());
@@ -420,6 +422,7 @@ void BandProxy::tryStartDaemon()
     if (!destination.open(QIODevice::WriteOnly)
             || destination.write(unit) != unit.size() || !destination.commit()) {
         setLocalStatus(tr("Не удалось сохранить файл фоновой службы"));
+        emit serviceSetupFinished(QStringLiteral("error"));
         return;
     }
 
@@ -434,6 +437,7 @@ void BandProxy::tryStartDaemon()
                 QStringLiteral("JobRemoved"), this,
                 SLOT(onServiceJobRemoved(uint,QDBusObjectPath,QString,QString)))) {
         setLocalStatus(tr("Не удалось подписаться на результат запуска службы"));
+        emit serviceSetupFinished(QStringLiteral("error"));
         return;
     }
     m_configuringService = true;
@@ -492,6 +496,7 @@ void BandProxy::configureDaemonStep(int step)
         if (reply.type() == QDBusMessage::ErrorMessage && !missingLegacy && !subscribed) {
             m_configuringService = false;
             setLocalStatus(tr("Не удалось настроить фоновую службу: %1").arg(reply.errorMessage()));
+            emit serviceSetupFinished(QStringLiteral("error"));
             return;
         }
         if (step == 3) {
@@ -534,6 +539,7 @@ void BandProxy::finishServiceJob(const QString &result)
         setLocalStatus(reason);
         emit deviceError(reason);
     }
+    emit serviceSetupFinished(result);
 }
 
 void BandProxy::setDaemonEnabled(bool enabled)

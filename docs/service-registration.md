@@ -1,6 +1,33 @@
 # Автоматическая установка фоновой службы
 
-## Рабочая схема — 09.10.2026
+## Инициализация при установке — 12.10.2026
+
+После `sdk-deploy-rpm --silent` от `defaultuser` нужно выполнить:
+
+```sh
+/usr/bin/ru.nighteugene.aurorafitness --install-service
+systemctl --user is-enabled ru.nighteugene.aurorafitness-background.service
+systemctl --user is-active ru.nighteugene.aurorafitness-background.service
+```
+
+`build.sh --deploy` выполняет эти шаги до запуска GUI. CLI создаёт постоянный
+dotted-каталог вне песочницы, сохраняет юнит и через BandProxy вызывает
+EnableUnitFiles, Reload и StartUnit/RestartUnit. Команда ждёт JobRemoved:
+код 0 означает успех, 1 — ошибку, 2 — таймаут. Повторный вызов без изменения
+бинаря и юнита не перезапускает работающий демон.
+
+При чистой установке на Аврору 5.2.2.396 GUI создал отсутствовавший dotted-каталог
+только внутри временного HOME песочницы. Systemd не видел сохранённый там юнит
+и возвращал NoSuchUnit из EnableUnitFiles. Инициализация до первого GUI
+устраняет эту причину. Сам `sdk-deploy-rpm` не вызывает CLI приложения;
+RPM-скрипты APM запрещает, поэтому активация является отдельным обязательным
+шагом процедуры установки.
+
+На устройстве через `ssh defaultuser@192.168.2.15` проверены установка RPM,
+результат JobRemoved done, enabled/active и повторная инициализация без
+изменения PID демона.
+
+## Регистрация из GUI — 09.10.2026
 
 RPM включает юнит `ru.nighteugene.aurorafitness-background.service` в данные
 приложения. При обычном запуске GUI в песочнице BandProxy сохраняет юнит в

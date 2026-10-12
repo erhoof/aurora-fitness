@@ -29,11 +29,16 @@ Requires: sailfishsilica-qt5 >= 0.10.9
 
 %install
 %make_install
+# qmake install ignores copy errors; the background unit is required by the GUI.
+test -s %{buildroot}%{_datadir}/%{name}/%{name}-background.service
 
 %files
 %defattr(-,root,root,-)
 %{_bindir}/%{name}
 %defattr(644,root,root,-)
-%{_datadir}/%{name}
+%dir %{_datadir}/%{name}
+%{_datadir}/%{name}/LICENSE
+%{_datadir}/%{name}/qml
+%{_datadir}/%{name}/%{name}-background.service
 %{_datadir}/applications/%{name}.desktop
 %{_datadir}/icons/hicolor/*/apps/%{name}.png

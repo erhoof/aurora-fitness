@@ -37,8 +37,12 @@ Qt 5.6.3 / C++ / QML (Aurora.Controls), BLE через BlueZ D-Bus.
   отказ и таймаут задания отображаются в статусе. После удаления пакета демон
   отключает свой автозапуск, удаляет скопированный юнит и завершается за 30–40 секунд.
   Журнал установки: `~/.config/ru.nighteugene.aurorafitness/service-install.log`.
-- build.sh --deploy устанавливает пакет и открывает GUI через RuntimeManager:
-  служба настраивается самим приложением. Вручную копировать/enable юнит не надо.
+- build.sh --deploy устанавливает пакет, запускает бинарь с --install-service
+  от defaultuser вне песочницы, проверяет enabled/active и открывает GUI через
+  RuntimeManager. CLI ждёт JobRemoved (0 — done, 1 — ошибка, 2 — таймаут).
+  Это обязательно при чистой установке: отсутствующий dotted-каталог GUI
+  создаёт в временном HOME песочницы, systemd его не видит (Аврора 5.2.2.396).
+  Вручную копировать/enable юнит не надо.
 - Проверка regular в build.sh отключена (`--novalidate`) для AppLaunch.
   На устройстве перед установкой требуется отключить валидацию пакетов в настройках.
   RPM-скрипты не использовать: APM отклоняет их даже при отключённой валидации.
@@ -73,7 +77,7 @@ Qt 5.6.3 / C++ / QML (Aurora.Controls), BLE через BlueZ D-Bus.
 
 `--scan N`, `--read MAC`, `--auth MAC KEY`, `--sync MAC KEY`,
 `--notify MAC KEY title [body]`, `--daemon [MAC] [key]`, `--dump-stats`,
-`--qml`, `--grab`.
+`--qml`, `--grab`, `--install-service`.
 
 ## Браслет Mi Band 8
 
