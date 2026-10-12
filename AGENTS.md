@@ -40,8 +40,11 @@ Qt 5.6.3 / C++ / QML (Aurora.Controls), BLE через BlueZ D-Bus.
 - build.sh --deploy устанавливает пакет, запускает бинарь с --install-service
   от defaultuser вне песочницы, проверяет enabled/active и открывает GUI через
   RuntimeManager. CLI ждёт JobRemoved (0 — done, 1 — ошибка, 2 — таймаут).
-  Это обязательно при чистой установке: отсутствующий dotted-каталог GUI
-  создаёт в временном HOME песочницы, systemd его не видит (Аврора 5.2.2.396).
+  При обычном первом запуске без dotted-каталога GUI вызывает StartTransientUnit
+  со своим --install-service --relaunch-gui через AppLaunch. Установщик создаёт
+  каталог вне песочницы и после закрытия D-Bus-соединения первого GUI открывает
+  новый GUI через RuntimeManager: новая песочница видит постоянные настройки/БД.
+  Реализация: src/servicebootstrap.h и main.cpp, проверено на Авроре 5.2.2.396.
   Вручную копировать/enable юнит не надо.
 - Проверка regular в build.sh отключена (`--novalidate`) для AppLaunch.
   На устройстве перед установкой требуется отключить валидацию пакетов в настройках.

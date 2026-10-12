@@ -28,6 +28,7 @@ SOURCES += \
     src/xiaomi/dataupload.cpp
 
 HEADERS += \
+    src/servicebootstrap.h \
     src/appsettings.h \
     src/wearablechannel.h \
     src/pinetimechannel.h \

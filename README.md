@@ -3,7 +3,7 @@
 Фитнес-приложение для ОС Аврора с поддержкой носимых устройств по Bluetooth Low Energy.
 Поддерживаются **Xiaomi Mi Band 8** и **PineTime с InfiniTime** — напрямую через BlueZ.
 
-Актуальный выпуск: [1.3.0](https://github.com/NightEugene/aurora-fitness/releases/tag/v1.3.0).
+Актуальный выпуск: [1.3.1](https://github.com/NightEugene/aurora-fitness/releases/tag/v1.3.1).
 
 ## Возможности
 
@@ -90,10 +90,10 @@ RPM подписываются ключом SDK. Проверка профиля
 Установка на устройство выполняется только от пользователя `defaultuser`.
 `build.sh --deploy` после установки вызывает `--install-service` и проверяет,
 что фоновая служба включена и работает, затем открывает GUI.
-При ручной установке выполните до первого запуска приложения:
+Для активации службы при ручной установке без запуска GUI:
 
 ```sh
-ssh daq 'sdk-deploy-rpm --silent /home/defaultuser/Downloads/ru.nighteugene.aurorafitness-1.3.0-1.aarch64.rpm && /usr/bin/ru.nighteugene.aurorafitness --install-service'
+ssh daq 'sdk-deploy-rpm --silent /home/defaultuser/Downloads/ru.nighteugene.aurorafitness-1.3.1-1.aarch64.rpm && /usr/bin/ru.nighteugene.aurorafitness --install-service'
 ```
 
 ```sh
@@ -104,7 +104,9 @@ DEVICE=defaultuser@<адрес-устройства> ./build.sh --deploy
 разработчика на устройстве**: для автоматической настройки фоновой службы
 приложение запрашивает разрешение AppLaunch («Пользовательские службы»).
 
-После установки и инициализации службы откройте «Фитнес». Если система запросит разрешения
+После установки откройте «Фитнес»: приложение само настроит и запустит службу.
+При первом запуске оно один раз откроется заново после настройки хранилища.
+Если система запросит разрешения
 Bluetooth и «Пользовательские службы», подтвердите их. Этот запрос возможен
 и после переустановки. При первом использовании выберите браслет в настройках;
 для Mi Band 8 введите ключ аутентификации. При последующих запусках служба

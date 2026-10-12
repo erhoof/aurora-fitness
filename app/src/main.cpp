@@ -9,6 +9,7 @@
 #include <QDBusError>
 #include <QDBusInterface>
 #include <QDBusReply>
+#include <QDBusConnectionInterface>
 
 #include "bluezmanager.h"
 #include "notificationdaemon.h"
@@ -17,9 +18,10 @@
 #include "storage.h"
 #include "mprisbridge.h"
 #include "appsettings.h"
+#include "servicebootstrap.h"
 
 namespace {
-const char APPLICATION_VERSION[] = "1.3.0";
+const char APPLICATION_VERSION[] = "1.3.1";
 // Арбитраж владения браслетом: кто держит это имя на сессионной шине,
 // тот и работает с BLE-линком (см. notificationdaemon.cpp)
 const char BAND_NAME[] = "ru.nighteugene.aurorafitness.band";
@@ -42,6 +44,7 @@ bool requestBandName()
 
 int main(int argc, char *argv[])
 {
+    const bool hadConfigDirectory = QDir(appConfigDir()).exists();
     appSettingsEnsureDir(); // dotted-каталог + миграция conf со старого пути
 
     // Консольный режим для отладки по SSH:
@@ -68,12 +71,37 @@ int main(int argc, char *argv[])
             // Запускать от defaultuser после sdk-deploy-rpm, до первого GUI:
             // systemd должен видеть юнит вне временного HOME песочницы.
             BandProxy proxy(nullptr);
+            QTimer relaunchTimer;
+            relaunchTimer.setInterval(200);
+            const int relaunchIndex = cliArgs.indexOf(QStringLiteral("--relaunch-gui"));
+            const QString guiConnection = relaunchIndex >= 0 && relaunchIndex + 1 < cliArgs.size()
+                    ? cliArgs.at(relaunchIndex + 1) : QString();
+            int resultCode = 1;
+            QObject::connect(&relaunchTimer, &QTimer::timeout, app.data(), [&]() {
+                auto *interface = QDBusConnection::sessionBus().interface();
+                if (!interface) return;
+                const QDBusReply<bool> registered = interface->isServiceRegistered(guiConnection);
+                if (!registered.isValid() || registered.value()) return;
+                relaunchTimer.stop();
+                QDBusMessage launch = QDBusMessage::createMethodCall(QStringLiteral("ru.omp.RuntimeManager"),
+                        QStringLiteral("/ru/omp/RuntimeManager/Intents1"),
+                        QStringLiteral("ru.omp.RuntimeManager.Intents1"), QStringLiteral("InvokeIntent"));
+                QVariantMap hints;
+                hints.insert(QStringLiteral("preferredHandler"), QStringLiteral("ru.nighteugene.aurorafitness"));
+                launch.setArguments(QVariantList{QStringLiteral("Start"), hints, QVariantMap{}});
+                const QDBusMessage reply = QDBusConnection::sessionBus().call(launch, QDBus::Block, 15000);
+                if (reply.type() == QDBusMessage::ErrorMessage)
+                    qWarning() << "GUI relaunch:" << reply.errorName() << reply.errorMessage();
+                app->exit(reply.type() == QDBusMessage::ErrorMessage ? 1 : resultCode);
+            });
             QObject::connect(&proxy, &BandProxy::serviceSetupFinished, app.data(),
                              [&](const QString &result) {
                 if (result != QLatin1String("done"))
                     qWarning() << proxy.userStatus();
-                app->exit(result == QLatin1String("done") ? 0
-                          : result == QLatin1String("timeout") ? 2 : 1);
+                resultCode = result == QLatin1String("done") ? 0
+                        : result == QLatin1String("timeout") ? 2 : 1;
+                if (!guiConnection.isEmpty()) relaunchTimer.start();
+                else app->exit(resultCode);
             });
             QTimer::singleShot(120000, app.data(), [&]() { app->exit(2); });
             return app->exec();
@@ -260,6 +288,13 @@ int main(int argc, char *argv[])
     application->setApplicationVersion(QString::fromLatin1(APPLICATION_VERSION));
     application->setOrganizationName(QStringLiteral("ru.nighteugene"));
     application->setApplicationName(QStringLiteral("aurorafitness"));
+
+    if (!hadConfigDirectory && !cliArgs.contains(QStringLiteral("--qml"))
+            && !cliArgs.contains(QStringLiteral("--grab"))) {
+        const QDBusMessage reply = startServiceBootstrap();
+        if (reply.type() != QDBusMessage::ErrorMessage) return 0;
+        qWarning() << "Service bootstrap:" << reply.errorName() << reply.errorMessage();
+    }
 
     // GUI не трогает BLE и не захватывает имя браслета: браслетом всегда
     // владеет демон, GUI ходит к нему по D-Bus через BandProxy (для QML —
